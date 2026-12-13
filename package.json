@@ -1,0 +1,2 @@
+{"name":"launchpad-survival","version":"1.0.0","type":"module","private":true,"license":"MIT",
+"scripts":{"report":"node bin/report.mjs","test":"node --test"}}

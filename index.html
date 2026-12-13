@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launchpad Survival Report — how long do new Solana pools live?</title>
+<style>
+:root{--bg:#0b0f14;--card:#121a23;--ink:#e8eef4;--mut:#93a5b5;--acc:#2ee6a8;--bad:#ff6b6b;--warn:#ffc24b;--line:#22303e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Georgia,serif}
+.wrap{max-width:860px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:42px;line-height:1.15;margin:8px 0}h2{font-size:26px;margin:44px 0 10px}
+.kicker{font:700 13px system-ui;letter-spacing:.18em;color:var(--acc);text-transform:uppercase}
+.sub{color:var(--mut);font-size:19px}.meta{font:13px system-ui;color:var(--mut)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:26px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.big{font:800 38px system-ui;color:var(--acc)}.big.bad{color:var(--bad)}.big.warn{color:var(--warn)}
+.lab{font:13px system-ui;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font:14px system-ui;margin:14px 0}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.bar{height:14px;background:#1b2835;border-radius:7px;overflow:hidden;min-width:110px}
+.bar i{display:block;height:100%;background:var(--acc)}
+a{color:var(--acc)}.note{background:var(--card);border-left:4px solid var(--warn);padding:14px 18px;border-radius:8px}
+.btn{display:inline-block;font:700 14px system-ui;border:1px solid var(--acc);color:var(--acc);padding:9px 16px;border-radius:99px;text-decoration:none;margin-right:10px}
+footer{color:var(--mut);font:13px system-ui;margin-top:60px}
+</style></head><body><div class="wrap">
+<div class="kicker">Data story · Solana launches</div>
+<h1>Launchpad Survival Report</h1>
+<p class="sub">Most new Solana pools are born loud and die quiet. We sampled the newest pools on
+CoinGecko's onchain surface and asked a simple question: <b>how many are still alive?</b></p>
+<p class="meta" id="meta">Loading the committed snapshot…</p>
+<div class="cards" id="cards"></div>
+<h2>Survival by age</h2>
+<p>A pool counts as <b>alive</b> if it still holds at least $5,000 of liquidity <i>and</i> traded
+at least $100 in the last hour. Cohorts are compared at one moment in time — see methodology.</p>
+<div id="age"></div>
+<h2>Does revoking authority matter?</h2>
+<div id="auth"></div>
+<h2>Where the liquidity ends up</h2>
+<div id="conc"></div>
+<h2>The survivors</h2>
+<p>The deepest still-alive pools in the sample, each linked to its GeckoTerminal page.</p>
+<div id="surv"></div>
+<h2>Methodology &amp; limits</h2>
+<div class="note" id="method"></div>
+<p style="margin-top:26px"><a class="btn" href="data/pools.csv" download>⬇ Dataset (CSV)</a>
+<a class="btn" href="data/snapshot.json" download>⬇ Snapshot (JSON)</a></p>
+<footer>Built solo for Superteam Long Tail (Analytics, Data &amp; Media). Data: CoinGecko /
+GeckoTerminal <code>new_pools</code> + Solana RPC mint-account checks. Not financial advice.</footer>
+</div>
+<script type="module">
+import { analyze } from './src/analyze.mjs';
+const fmt$ = (v) => v == null ? '—' : '$' + Math.round(v).toLocaleString('en-US');
+const snap = await (await fetch('data/snapshot.json')).json();
+const s = analyze(snap.pools); // recompute in-browser from raw dataset
+document.getElementById('meta').textContent =
+  `Snapshot ${snap.generatedAt} · ${s.total} newest Solana pools · source: ${snap.source}`;
+const card = (big, lab, cls='') => `<div class="card"><div class="big ${cls}">${big}</div><div class="lab">${lab}</div></div>`;
+document.getElementById('cards').innerHTML =
+  card(s.overall.alivePct + '%', `of ${s.total} sampled pools are alive (≥$5k liquidity + traded last hour)`) +
+  card(fmt$(s.overall.medianReserve), 'median pool liquidity', 'warn') +
+  card(s.byAuthority.revoked.sharePct + '%', 'have BOTH mint & freeze authority revoked') +
+  card(s.price.down50Pct == null ? '—' : s.price.down50Pct + '%',
+       `of pools ≥20h old are down ≥50% in 24h (n=${s.price.n})`, 'bad');
+const row = (b) => `<tr><td>${b.label}</td><td>${b.n}</td>
+  <td><div class="bar"><i style="width:${b.alivePct ?? 0}%"></i></div></td>
+  <td>${b.alivePct ?? '—'}%</td><td>${fmt$(b.medianReserve)}</td><td>${fmt$(b.medianVol24)}</td></tr>`;
+document.getElementById('age').innerHTML =
+  `<table><tr><th>Pool age</th><th>n</th><th>Alive</th><th></th><th>Median liquidity</th><th>Median 24h volume</th></tr>${s.byAge.map(row).join('')}</table>`;
+const a = s.byAuthority;
+document.getElementById('auth').innerHTML =
+  `<p>Of ${a.known} pools whose mint account we could read on-chain, <b>${a.revoked.sharePct}%</b>
+   revoked both authorities; mint authority is still live in ${a.mintLivePct}% and freeze authority
+   in ${a.freezeLivePct}%. Alive rate: <b>${a.revoked.alivePct}%</b> for revoked (n=${a.revoked.n})
+   vs <b>${a.live.alivePct}%</b> for authority-live (n=${a.live.n}) — correlation in one snapshot,
+   not proof of causation: serious teams both revoke <i>and</i> fund liquidity.</p>`;
+document.getElementById('conc').innerHTML =
+  `<p>Total sampled liquidity is ${fmt$(s.reserveConcentration.totalReserve)}. The top 10 pools hold
+   <b>${s.reserveConcentration.top10Pct}%</b> of it; the top 25 hold
+   <b>${s.reserveConcentration.top25Pct}%</b>. Survival is a winner-take-most game.</p>`;
+document.getElementById('surv').innerHTML =
+  `<table><tr><th>Pool</th><th>Age (h)</th><th>Liquidity</th><th>24h volume</th><th>Authority revoked</th></tr>` +
+  s.survivors.map(p => `<tr><td><a href="${p.url}" target="_blank" rel="noopener">${p.name}</a></td>
+    <td>${p.ageH}</td><td>${fmt$(p.reserveUsd)}</td><td>${fmt$(p.volumeH24)}</td>
+    <td>${p.authorityRevoked ? '✓' : '—'}</td></tr>`).join('') + '</table>';
+document.getElementById('method').innerHTML =
+  `<b>Definitions.</b> ${snap.definitions.alive}; ${snap.definitions.liquid}.<br>
+   <b>Limit.</b> ${snap.definitions.note} New-pool feeds also over-represent the very young,
+   so older buckets are the pools that remained discoverable, not a random cohort.
+   Authority was read from each base token's mint account via Solana RPC
+   (<code>getMultipleAccounts</code>, 82-byte layout parse). Reproduce with
+   <code>node bin/report.mjs</code>; every figure on this page is recomputed in your browser
+   from the downloadable dataset.`;
+</script></body></html>
