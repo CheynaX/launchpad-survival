@@ -1,5 +1,9 @@
 # Launchpad Survival Report
 
+**▶ Live report:** https://cheynax.github.io/launchpad-survival/ · **🎬 Demo video (24s):** https://cheynax.github.io/launchpad-survival/docs/launchpad-survival-demo.mp4
+
+**128 pools sampled · 49.2% alive · median liquidity $7,029 · 95.3% mint & freeze revoked · 0–1h cohort only 11.8% alive** (frozen snapshot, 13 Dec 2026, reproducible from `data/`).
+
 A data story about how long new Solana pools live, built from CoinGecko's
 onchain surface (GeckoTerminal) plus on-chain mint/freeze authority checks.
 
